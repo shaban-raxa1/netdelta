@@ -1,0 +1,74 @@
+.TH NETDELTA 1 "December 2026" "netdelta 1.1.0" "User Commands"
+.SH NAME
+netdelta \- network discovery with change detection
+.SH SYNOPSIS
+.B netdelta
+[\fB\-\-db\fR \fIFILE\fR] \fBscan\fR [\fIoptions\fR] \fITARGET\fR...
+.br
+.B netdelta
+\fBdiff\fR [\fIID1 ID2\fR] [\fB\-l\fR \fILABEL\fR]
+.br
+.B netdelta
+\fBlist\fR | \fBshow\fR [\fIID\fR] | \fBprune\fR \fB\-l\fR \fILABEL\fR
+.SH DESCRIPTION
+.B netdelta
+scans hosts with an asynchronous TCP connect scanner, grabs service banners and
+TLS certificate names, stores each scan in an SQLite database and reports what
+changed since the previous scan with the same label. It needs no root privileges.
+.PP
+Host discovery uses TCP: a host that accepts or actively refuses a connection on
+any discovery port is considered up, so hosts that drop ICMP are still found.
+.SH TARGETS
+CIDR (\fI10.0.0.0/24\fR), single address, last-octet range (\fI10.0.0.1\-50\fR) or
+hostname. Use \fB\-f\fR to read targets from a file, one per line.
+.SH SCAN OPTIONS
+.TP
+.BR \-p ", " \-\-ports " " \fISPEC\fR
+\fBtop100\fR (default), \fBtop\fIN\fR, \fBall\fR, or a list such as \fI22,80,8000\-8100\fR.
+.TP
+.BR \-l ", " \-\-label " " \fINAME\fR
+Name of the target set. Diffs compare scans with the same label.
+.TP
+.BR \-t ", " \-\-timeout " " \fISECONDS\fR
+Connect timeout (default 1.0).
+.TP
+.BR \-c ", " \-\-concurrency " " \fIN\fR
+Parallel connections (default 500).
+.TP
+.B \-\-no\-banners
+Do not read banners or TLS certificates.
+.TP
+.B \-\-no\-discovery
+Scan every address even if discovery finds nothing.
+.TP
+.BR \-r ", " \-\-resolve
+Reverse\-resolve live hosts.
+.TP
+.BR \-\-format " " \fBtext\fR|\fBjson\fR|\fBcsv\fR|\fBhtml\fR
+Output format. HTML is written to \fB\-o\fR or netdelta\-scan\-\fIID\fR.html.
+.TP
+.B \-\-fail\-on\-change
+Exit with status 3 if anything changed since the last scan.
+.SH FILES
+.TP
+.I ~/.local/share/netdelta/netdelta.db
+Default database for normal users.
+.TP
+.I /var/lib/netdelta/netdelta.db
+Default database when run as root. Override with \fB\-\-db\fR or \fBNETDELTA_DB\fR.
+.SH EXIT STATUS
+0 success, 3 changes found (\fBdiff\fR, or \fBscan \-\-fail\-on\-change\fR), 1/2 errors.
+.SH EXAMPLES
+.nf
+netdelta scan 192.168.1.0/24 \-l home
+netdelta scan \-f servers.txt \-p 1\-10000 \-l dmz \-\-format html \-o dmz.html
+netdelta diff \-l home
+# nightly: alert when something new appears
+netdelta scan 10.0.0.0/24 \-l office \-q \-\-fail\-on\-change || notify\-send "network changed"
+.fi
+.SH NOTES
+Only scan networks you own or are authorised to test.
+.SH SEE ALSO
+.BR nmap (1),
+.BR logwarden (1),
+.BR webposture (1)
